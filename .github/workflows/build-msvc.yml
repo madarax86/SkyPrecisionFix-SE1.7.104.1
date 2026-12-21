@@ -1,0 +1,43 @@
+name: Build SkyPrecisionFix (MSVC x64 Release)
+
+# One-click build: Actions tab -> "Build SkyPrecisionFix (MSVC x64 Release)" -> Run workflow.
+# The DLL is built with the real MSVC toolchain (same as build.ps1), never with MinGW.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure (Ninja, Release)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      # The tests that need proprietary files (po3_MoonMod.dll, versionlib-*.bin) skip themselves when the
+      # files are absent; the synthetic ones (Address Library format 5, po3 patch layouts, live x64 execution) always run.
+      - name: Run tests
+        run: build\SkyPrecisionFixTests.exe
+
+      - name: Stage mod folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\SKSE\Plugins | Out-Null
+          Copy-Item build\SkyPrecisionFix.dll, build\SkyPrecisionFix.pdb, config\SkyPrecisionFix.ini -Destination dist\SKSE\Plugins
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyPrecisionFix-SE-1.7.104.0
+          path: dist
+          if-no-files-found: error
