@@ -54,7 +54,7 @@ namespace Hooks
 		// TODO(1.7.104.0): Address Library ID of the float value of GMST fStarsRotateDays (1.5.97 was ID 502601, SE-only).
 		// Not found in any public source. While 0, the vanilla default (kDefaultStarsRotateDays) is used.
 		// How to fill it in: see the log block "Diagnostics: data read by Stars::Update" written at kDataLoaded.
-		constexpr std::uint64_t ID_fStarsRotateDays_Val = 0;
+		constexpr std::uint64_t ID_fStarsRotateDays_Val = 370220;
 
 		// Moon::Update hook site of po3_MoonMod 2.1.0 (build for 1.7.104.0). Read from the real po3_MoonMod.dll, not guessed:
 		// it resolves Address Library ID 26169 (mov edx, 6639h) and installs a write_branch<6> (FF 25 <disp32>) at
