@@ -180,6 +180,8 @@ namespace Hooks
 
 		// Exact [begin, end) of the function starting at a_addr, from the PE exception directory (.pdata).
 		// Replaces the 1.5.97 trick "size = next function's Address Library ID - this ID".
+		// Exact [begin, end) of the function starting at a_addr, from the PE exception directory (.pdata),
+		// following contiguous UNW_FLAG_CHAININFO chunks (used by 1.7.104.0).
 		bool GetFunctionSizeFromPData(std::uintptr_t a_addr, std::size_t& a_sizeOut) noexcept
 		{
 			DWORD64     imageBase = 0;
@@ -188,10 +190,31 @@ namespace Hooks
 				return false;
 			}
 			const auto begin = static_cast<std::uintptr_t>(imageBase) + entry->BeginAddress;
-			const auto end = static_cast<std::uintptr_t>(imageBase) + entry->EndAddress;
+			auto       end = static_cast<std::uintptr_t>(imageBase) + entry->EndAddress;
 			if (begin != a_addr || end <= begin) {
 				return false;  // not the start of a function chunk
 			}
+
+			constexpr std::uint8_t kUnwFlagChainInfo = 0x04;
+			for (int i = 0; i < 64; ++i) {
+				DWORD64     nextBase = 0;
+				const auto* next = ::RtlLookupFunctionEntry(static_cast<DWORD64>(end), &nextBase, nullptr);
+				if (!next || nextBase != imageBase) {
+					break;
+				}
+				const auto nextBegin = static_cast<std::uintptr_t>(nextBase) + next->BeginAddress;
+				const auto nextEnd = static_cast<std::uintptr_t>(nextBase) + next->EndAddress;
+				if (nextBegin != end || nextEnd <= nextBegin) {
+					break;
+				}
+				const auto* unwindInfo = reinterpret_cast<const std::uint8_t*>(
+					static_cast<std::uintptr_t>(nextBase) + next->UnwindData);
+				if (!IsReadableRange(unwindInfo, 1) || (((unwindInfo[0] >> 3) & kUnwFlagChainInfo) == 0)) {
+					break;
+				}
+				end = nextEnd;
+			}
+
 			a_sizeOut = end - begin;
 			return true;
 		}
